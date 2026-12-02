@@ -424,7 +424,8 @@ function start(mode){
   document.getElementById('paper').classList.remove('hide');
   document.getElementById('bar').classList.remove('hide');
   document.getElementById('cDone').classList.add('hide');
-  document.getElementById('btnSubmit').disabled = false;
+  const _bs=document.getElementById('btnSubmit');
+  _bs.textContent='交卷'; _bs.onclick=submit; _bs.disabled=false;   // 每次开卷都把按钮还原成交卷
   document.getElementById('secTitle').textContent =
     mode==='all' ? '整套随机 · 题型与题目顺序已打乱'
     : mode==='wrong' ? '错题重练（'+S.flat.length+' 题）'

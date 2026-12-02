@@ -66,6 +66,8 @@ a{color:var(--blue)}
 .q.right{border-color:#bfe6d5}
 
 /* 选项 */
+.opt .t sub,.opt .t sup{font-size:.72em;line-height:0}
+.stem sub,.stem sup{font-size:.72em;line-height:0}
 .opts{display:flex;flex-direction:column;gap:7px;margin-top:10px}
 .opt{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:9px 11px;
   cursor:pointer;background:#fcfdff;font-size:14.5px;line-height:1.55}
@@ -269,15 +271,19 @@ function buildPaper(mode){
 
 /* ================== 渲染 ================== */
 function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+/* 只放行上下标与换行，其余标签照旧转义 */
+function rich(s){
+  return esc(s).replace(/&lt;(\/?)(sub|sup|br)\s*\/?&gt;/gi, (m,p1,tag)=> '<'+p1+tag.toLowerCase()+'>');
+}
 
 function blankStem(it){
   const q = it.q;
-  if(q.type!=='fill') return esc(q.stem);
+  if(q.type!=='fill') return rich(q.stem);
   // 用 parts/blanks 生成带输入框的题干
   const parts = q.parts || [q.stem];
   let html = '';
   for(let i=0;i<parts.length;i++){
-    html += esc(parts[i]);
+    html += rich(parts[i]);
     if(i < (q.blanks||[]).length) html += `<input class="blank" data-i="${i}" autocomplete="off" spellcheck="false">`;
   }
   return html;
@@ -312,7 +318,7 @@ function render(){
       let body = '';
       if(q.type==='single'||q.type==='multi'){
         body = '<div class="opts" data-id="'+q.id+'">' + it.opts.map(o=>
-          `<div class="opt" data-k="${o.key}" data-id="${q.id}"><span class="k">${o.key}</span><span class="t">${esc(o.text)}</span></div>`
+          `<div class="opt" data-k="${o.key}" data-id="${q.id}"><span class="k">${o.key}</span><span class="t">${rich(o.text)}</span></div>`
         ).join('') + '</div>';
       } else if(q.type==='judge'){
         body = `<div class="judge" data-id="${q.id}">

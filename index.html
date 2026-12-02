@@ -205,6 +205,18 @@ const Q = RAW.questions;
 const TYPE_NAME = {single:'单项选择', multi:'多项选择', fill:'填空', judge:'判断'};
 const TYPE_ORDER_DEFAULT = ['single','multi','fill','judge'];
 
+/* 学习通口径的内容级规则：按选项文本判定正确项，不受 ABCD 打乱影响 */
+const RULES = [
+  { re:/增加头结点的目的/,
+    mode:'one',
+    keys:['标识表结点中首结点','方便运算'],
+    tip:'选项里有「标识表结点中首结点的位置」就选它；这套卷若没有该表述，则选「方便运算的实现」' },
+  { re:/关系的基本运算/,
+    mode:'multi',
+    keys:['选择','投影','并'],
+    tip:'学习通口径：选择、投影、并（不含“连接”；另注“连接”在部分教材里也算专门的关系运算）' }
+];
+
 /* ================== 本地存储 ================== */
 const K_WRONG='cs4.wrong', K_STAT='cs4.stat';
 function loadWrong(){ try{ return JSON.parse(localStorage.getItem(K_WRONG)||'{}'); }catch(e){ return {}; } }
@@ -228,16 +240,28 @@ function fmt(sec){ const m=Math.floor(sec/60), s=sec%60; return String(m).padSta
 let S = null;   // 当前试卷状态
 
 function shuffleOptions(q){
-  if(q.type!=='single' && q.type!=='multi') return {opts:null, ans:null};
+  if(q.type!=='single' && q.type!=='multi') return {opts:null, ans:null, rule:null};
   const texts = q.options.slice();
-  const order = rnd(texts.map((t,i)=>i));     // 打乱后的原索引顺序
-  const opts = order.map((srcIdx,newIdx)=>({
-    key: LETTERS[newIdx],
-    text: texts[srcIdx],
-    correct: q.answer.includes(LETTERS[srcIdx])
-  }));
+  const order = rnd(texts.map((t,i)=>i));
+  const opts = order.map((srcIdx,newIdx)=>({ key: LETTERS[newIdx], text: texts[srcIdx], correct:false }));
+  const rule = RULES.find(r=>r.re.test(q.stem)) || null;
+
+  const fromData = ()=> order.forEach((src,newIdx)=>{ opts[newIdx].correct = q.answer.includes(LETTERS[src]); });
+
+  if(rule){
+    if(rule.mode==='one'){
+      let hit=-1;
+      for(const k of rule.keys){ const i=opts.findIndex(o=>o.text.includes(k)); if(i>=0){ hit=i; break; } }
+      if(hit>=0) opts[hit].correct = true;
+    }else{
+      opts.forEach(o=>{ if(rule.keys.some(k=>o.text.includes(k))) o.correct = true; });
+    }
+    if(!opts.some(o=>o.correct)) fromData();   // 兜底：规则没命中就用原答案
+  }else{
+    fromData();
+  }
   const ans = opts.filter(o=>o.correct).map(o=>o.key).sort();
-  return {opts, ans};
+  return {opts, ans, rule};
 }
 
 function buildPaper(mode){
@@ -254,8 +278,8 @@ function buildPaper(mode){
 
   const sections = types.map(t=>{
     const list = rnd(pool.filter(q=>q.type===t)).map(q=>{
-      const {opts, ans} = shuffleOptions(q);
-      return {q, opts, ans, picked:new Set(), blanks:null, judged:null, forceRight:false};
+      const {opts, ans, rule} = shuffleOptions(q);
+      return {q, opts, ans, picked:new Set(), blanks:null, judged:null, forceRight:false, rule};
     });
     return {type:t, items:list};
   });
@@ -532,7 +556,10 @@ function submit(){
         + (it.picked.size? '　你的答案：'+showMine : '　（未作答）');
       if(!r.ok) ansEl.classList.add('bad');
       const nt=card.querySelector('[data-note]');
-      if(q.note){ nt.classList.remove('hide'); nt.textContent='解析：'+q.note; }
+      const parts=[];
+      if(q.note) parts.push(q.note);
+      if(it.rule) parts.push('口径：'+it.rule.tip);
+      if(parts.length){ nt.classList.remove('hide'); nt.textContent='解析：'+parts.join('　|　'); }
     }
   });
 
